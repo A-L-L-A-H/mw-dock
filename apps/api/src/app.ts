@@ -207,6 +207,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('x-request-id', request.id);
     reply.header('x-content-type-options', 'nosniff');
+    reply.header('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'self'");
     if (request.routeOptions.url?.startsWith('/api/observability/')) {
       reply.header('Cache-Control', 'private, no-store');
     }
@@ -279,7 +280,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.addHook('onClose', async () => db.destroy());
 
   await app.register(rateLimit, {
-    global: false,
+    global: true,
+    max: Number(process.env.RATE_LIMIT_GLOBAL_MAX ?? 300),
+    timeWindow: process.env.RATE_LIMIT_GLOBAL_WINDOW ?? '1 minute',
     ...(resolveRateLimitStore() === 'postgres'
       ? { store: createPostgresRateLimitStoreCtor(db) as never }
       : {}),
