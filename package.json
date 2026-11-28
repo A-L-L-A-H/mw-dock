@@ -23,7 +23,7 @@
     "attachments:reconcile": "bun --filter @moonwitness/api attachments:reconcile",
     "test": "bun --filter @moonwitness/api test",
     "api:addon:check": "node scripts/ci/check-api-addon-boundary.mjs",
-    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun ./apps/api/node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
+    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
     "test:postgres": "bunx --cwd apps/api vitest run tests/postgres.integration.test.ts"
   },
   "devDependencies": {
