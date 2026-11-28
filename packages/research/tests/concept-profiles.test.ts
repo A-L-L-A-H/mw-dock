@@ -11,12 +11,12 @@ import {
 } from '../src/index.js';
 
 const requireKnowledgeDependency = createRequire(
-  new URL('../../../knowledge/package.json', import.meta.url)
+  new URL('../../../node_modules/@moonwitness/knowledge/package.json', import.meta.url)
 );
 const Ajv2020 = requireKnowledgeDependency('ajv/dist/2020.js').default;
 const schema = JSON.parse(
   await readFile(
-    new URL('../../../ontology/domains/concept-profile.schema.json', import.meta.url),
+    new URL('../../../node_modules/@moonwitness/knowledge/ontology/domains/concept-profile.schema.json', import.meta.url),
     'utf8'
   )
 );

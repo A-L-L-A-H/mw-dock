@@ -53,9 +53,13 @@ describe('graceful process shutdown', () => {
       shutdown.dispose();
       if (process.connected) process.disconnect();
     `;
+    const isBun = typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
+    const evalArgs = isBun
+      ? ['--eval', program]
+      : ['--import', 'tsx', '--input-type=module', '--eval', program];
     const child = spawn(
       process.execPath,
-      ['--import', 'tsx', '--input-type=module', '--eval', program],
+      evalArgs,
       { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }
     );
     let stdout = '';
@@ -116,6 +120,22 @@ describe('graceful process shutdown', () => {
       'error',
       'Graceful shutdown exceeded 10 ms; closing active connections'
     );
+    finishClose();
+    await shutdown;
+  });
+
+  it('invokes forceExit when close remains hung past the post-close grace window', async () => {
+    const forceExit = vi.fn();
+    let finishClose: () => void = () => undefined;
+    const closeResult = new Promise<void>((resolve) => {
+      finishClose = resolve;
+    });
+    const app = { ...target(() => closeResult), forceExit };
+    const shutdown = gracefulShutdown(app, 'SIGTERM', 10, 15);
+    await new Promise((resolve) => setTimeout(resolve, 45));
+
+    expect(app.closeConnections).toHaveBeenCalledOnce();
+    expect(forceExit).toHaveBeenCalledWith(1);
     finishClose();
     await shutdown;
   });

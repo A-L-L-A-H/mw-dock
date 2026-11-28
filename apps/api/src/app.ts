@@ -186,6 +186,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     '/health',
     '/metrics',
     '/whatsapp/readyz',
+    '/.well-known/mw-capabilities',
   ]);
   app.addHook('onRequest', async (request, reply) => {
     if (schemaReadiness.ready) return;

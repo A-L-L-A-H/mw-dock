@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Registry } from '@moonwitness/orm';
 import type { HealthResponse, RootInfoResponse } from '@moonwitness/types';
 import { readWhatsAppDatabaseMetrics, renderMetrics } from '../observability/metrics.js';
+import { generateCapabilitiesManifest } from '../addons/registry.js';
 
 interface HealthRoutesOptions {
   metricsToken?: string;
@@ -115,5 +116,11 @@ export const healthRoutes: FastifyPluginAsync<HealthRoutesOptions> = async (fast
       jsonrpcEndpoint: '/jsonrpc',
     };
     return info;
+  });
+
+  fastify.get<{ Reply: import('../addons/registry.js').CapabilitiesManifest }>('/.well-known/mw-capabilities', async (_req, reply) => {
+    return reply
+      .header('Cache-Control', 'no-store')
+      .send(generateCapabilitiesManifest());
   });
 };

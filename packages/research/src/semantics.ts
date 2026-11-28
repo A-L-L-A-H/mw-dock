@@ -3,7 +3,7 @@ import {
   type JsonSchemaContract,
   type KnowledgeValidationResult,
 } from '@moonwitness/knowledge';
-import semanticAnnotationSchema from '../../../ontology/domains/research-semantic-annotation.schema.json' with { type: 'json' };
+import semanticAnnotationSchema from '@moonwitness/knowledge/ontology/domains/research-semantic-annotation.schema.json' with { type: 'json' };
 import { validateResearchEvidenceReference, type ResolvedEvidenceReference } from './evidence.js';
 
 export type SemanticPolarity = 'positive' | 'negative' | 'ambiguous' | 'unknown';

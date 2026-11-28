@@ -1,5 +1,5 @@
 import { createJsonSchemaValidator, type JsonSchemaContract } from '@moonwitness/knowledge';
-import narrativePersonaSchema from '../../../ontology/mappings/narrative-persona.schema.json' with { type: 'json' };
+import narrativePersonaSchema from '@moonwitness/knowledge/ontology/mappings/narrative-persona.schema.json' with { type: 'json' };
 import {
   isAttestedIdentityDecision,
   validateIdentityCandidate,

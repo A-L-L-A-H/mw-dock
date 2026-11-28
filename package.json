@@ -7,8 +7,7 @@
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/*",
-    "../mw-taskos"
+    "packages/*"
   ],
   "scripts": {
     "build": "bun --filter '*' build",
@@ -22,11 +21,15 @@
     "reset:superadmin-password": "bun --filter @moonwitness/api reset:superadmin-password",
     "revoke:auth-sessions": "bun --filter @moonwitness/api revoke:auth-sessions",
     "attachments:reconcile": "bun --filter @moonwitness/api attachments:reconcile",
-    "test": "bun --filter @moonwitness/api test"
+    "test": "bun --filter @moonwitness/api test",
+    "api:addon:check": "node scripts/ci/check-api-addon-boundary.mjs",
+    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun ./apps/api/node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
+    "test:postgres": "bunx --cwd apps/api vitest run tests/postgres.integration.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
-    "typescript": "~5.7.3"
+    "typescript": "~5.7.3",
+    "@moonwitness/knowledge": "^1.0.0-rc.1"
   },
   "overrides": {
     "fast-jwt": "6.3.4",

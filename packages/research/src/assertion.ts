@@ -1,5 +1,5 @@
 import { createJsonSchemaValidator } from '@moonwitness/knowledge';
-import assertionSchema from '../../../ontology/core/assertion.schema.json' with { type: 'json' };
+import assertionSchema from '@moonwitness/knowledge/ontology/core/assertion.schema.json' with { type: 'json' };
 
 export type AssertionPolarity = 'positive' | 'negative';
 export type AssertionScopeKind =

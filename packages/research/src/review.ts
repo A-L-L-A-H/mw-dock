@@ -3,7 +3,7 @@ import {
   type JsonSchemaContract,
   type KnowledgeValidationResult,
 } from '@moonwitness/knowledge';
-import reviewEventSchema from '../../../ontology/core/research-review-event.schema.json' with { type: 'json' };
+import reviewEventSchema from '@moonwitness/knowledge/ontology/core/research-review-event.schema.json' with { type: 'json' };
 import { validateResearchAssertion, type ResearchAssertion } from './assertion.js';
 import { validateResearchRelation, type ResearchRelation } from './relation.js';
 
