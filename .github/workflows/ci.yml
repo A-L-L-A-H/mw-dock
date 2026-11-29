@@ -1,6 +1,6 @@
 name: CI
 
-on:
+"on":
   push:
     branches: [main]
   pull_request:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   commitlint:
-    name: Commitlint
+    name: commitlint
     runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     steps:
@@ -34,11 +34,12 @@ jobs:
         run: npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
 
   verify:
-    name: Verify
+    name: verify
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Bun
@@ -49,30 +50,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck
-        run: |
-          if grep -q '"typecheck"' package.json; then bun run typecheck; fi
-
-      - name: Lint
-        run: |
-          if grep -q '"lint"' package.json; then bun run lint; fi
-
-      - name: Format check
-        run: |
-          if grep -q '"format:check"' package.json; then bun run format:check; fi
-
-      - name: Build
-        run: |
-          if grep -q '"build"' package.json; then bun run build; fi
-
-      - name: Test
-        run: bun test
-
-      - name: Observability endpoints
-        run: |
+      - name: Run MoonWitness Preflight
+        run: ./mw-ws.sh preflight --all --json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
   security:
-    name: Security
+    name: security
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
