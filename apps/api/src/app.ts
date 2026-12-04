@@ -20,7 +20,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@moonwitness/orm';
 import ormPlugin from './plugins/orm.plugin.js';
 import authPlugin, { validateJwtSecret } from './plugins/auth.plugin.js';
 import observabilityPlugin from './plugins/observability.plugin.js';
-import { config, localAiConfig, observabilityConfig } from './config/env.js';
+import { config, localAiConfig, observabilityConfig, workspaceConfig } from './config/env.js';
 import { resolveTrustProxy } from './config/runtime-security.js';
 import { createDatabase } from './database/knex.js';
 import { databaseErrorCode, databaseErrorContext } from './database/errors.js';
@@ -36,6 +36,7 @@ import tenantQuotaPlugin, { type TenantQuotaOptions } from './middleware/tenant-
 import securityHeadersPlugin from './middleware/security-headers.js';
 import globalRateLimitPlugin from './middleware/rate-limit.js';
 import type { SchemaReadinessState } from './database/schema-state.js';
+import { createWorkspaceStatusRunner, type WorkspaceStatusRunner } from './services/workspace-status.js';
 
 export { verifyRidBearer };
 
@@ -82,6 +83,8 @@ export interface BuildAppOptions {
   ridAuth?: RidAuthConfig;
   /** Optional tenant quota enforcement configuration; pass `false` to explicitly disable. */
   tenantQuota?: TenantQuotaOptions | false;
+  /** Optional workspace status runner for testing or custom implementations. */
+  workspaceStatus?: WorkspaceStatusRunner;
 }
 
 function requestIdFromHeader(value: string | string[] | undefined): string | null {
@@ -187,6 +190,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     '/metrics',
     '/whatsapp/readyz',
     '/.well-known/mw-capabilities',
+    '/workspace',
+    '/workspace/assets/workspace.css',
+    '/workspace/assets/workspace.js',
   ]);
   app.addHook('onRequest', async (request, reply) => {
     if (schemaReadiness.ready) return;
@@ -370,6 +376,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     app.addHook('onClose', async () => closeS3AttachmentStorage(attachmentStorage));
   }
 
+  const workspaceRunner =
+    options.workspaceStatus ??
+    (workspaceConfig.manifest && workspaceConfig.root && workspaceConfig.statusBin
+      ? createWorkspaceStatusRunner({
+          manifest: workspaceConfig.manifest,
+          workspaceRoot: workspaceConfig.root,
+          bin: workspaceConfig.statusBin,
+        })
+      : {
+          async run(): Promise<never> {
+            const { WorkspaceStatusUnavailableError } = await import('./services/workspace-status.js');
+            throw new WorkspaceStatusUnavailableError();
+          },
+        });
+
   await registerApiAddonRoutes(app, {
     db,
     observabilityIngestToken: options.observabilityIngestToken ?? config.observabilityIngestToken,
@@ -384,6 +405,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     checkWhatsAppGateway: options.checkWhatsAppGateway,
     createVideoPoster: options.createVideoPoster,
     fetchContactAvatar: options.fetchContactAvatar,
+    workspaceStatus: workspaceRunner,
   });
 
   await app.register(dockRealtimeRoutes);

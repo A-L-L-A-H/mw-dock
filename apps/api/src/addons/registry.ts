@@ -44,6 +44,8 @@ import { canAccess } from '../auth/policy.js';
 import { getRecordRuleDomain } from '../auth/rules.js';
 import { installCloudAgentEffect } from '../ai-corporation/cloud-agent-effect-setup.js';
 import { ensureObservabilityCron, ensureObservabilityPruneJob } from './observability-setup.js';
+import { workspaceRoutes } from '../routes/workspace.routes.js';
+import { workspaceUiRoutes } from '../routes/workspace-ui.routes.js';
 
 export interface ApiAddonRuntimeContext {
   db: Knex;
@@ -59,6 +61,7 @@ export interface ApiAddonRuntimeContext {
   checkWhatsAppGateway?: () => Promise<boolean>;
   createVideoPoster?: typeof createVideoPoster;
   fetchContactAvatar?: typeof fetch;
+  workspaceStatus?: import('../services/workspace-status.js').WorkspaceStatusRunner;
 }
 
 export interface ApiAddonExperimentMetadata {
@@ -80,6 +83,7 @@ export type AddonProfile = 'core' | 'commerce' | 'growth' | 'science' | 'sharia'
 
 const PROFILE_ADDONS: Record<AddonProfile, readonly string[]> = {
   core: [
+    'workspace-status',
     'system-health',
     'base',
     'auth',
@@ -109,6 +113,7 @@ const PROFILE_ADDONS: Record<AddonProfile, readonly string[]> = {
     'isp', 'cloud', 'integration', 'workflow',
   ],
   all: [
+    'workspace-status',
     'system-health',
     'base',
     'auth',
@@ -267,6 +272,14 @@ const API_ADDONS: readonly ApiAddonModule[] = [
   {
     name: 'a2a',
     manifest: a2aAddon,
+  },
+  {
+    name: 'workspace-status',
+    async registerRoutes(app, ctx) {
+      if (!ctx.workspaceStatus) return;
+      await app.register(workspaceRoutes, { runner: ctx.workspaceStatus });
+      await app.register(workspaceUiRoutes);
+    },
   },
   {
     name: 'observability',

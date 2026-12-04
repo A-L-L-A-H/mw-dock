@@ -27,6 +27,8 @@ const CORE_API_ROUTE_ALLOWLIST = new Set([
   'apps/api/src/routes/generic-references.ts',
   'apps/api/src/routes/health.routes.ts',
   'apps/api/src/routes/jobs.routes.ts',
+  'apps/api/src/routes/workspace.routes.ts',
+  'apps/api/src/routes/workspace-ui.routes.ts',
 ]);
 
 /**

@@ -3,7 +3,9 @@ import fp from 'fastify-plugin';
 
 const securityHeadersPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onSend', async (request, reply, payload) => {
-    reply.header('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+    if (!request.url.startsWith('/workspace')) {
+      reply.header('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+    }
     reply.header('x-frame-options', 'DENY');
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
