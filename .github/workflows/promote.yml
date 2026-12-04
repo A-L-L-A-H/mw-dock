@@ -161,7 +161,7 @@ jobs:
             pr_state="$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json state --jq .state)"
             if [ "$pr_state" = "MERGED" ]; then
               gh workflow run promote.yml --repo "$GH_REPO" --ref main || true
-              gh workflow run release.yml --repo "$GH_REPO" --ref main || true
+              gh workflow run release-production.yml --repo "$GH_REPO" --ref main || true
               break
             fi
             sleep 5
