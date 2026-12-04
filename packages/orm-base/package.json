@@ -15,7 +15,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "bun build src/index.ts --outdir dist --target=node --format=esm --packages=external",
     "test": "tsc -p tsconfig.check.json && vitest run"
   },
   "dependencies": {

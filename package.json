@@ -23,7 +23,7 @@
     "attachments:reconcile": "bun --filter @moonwitness/api attachments:reconcile",
     "test": "bun --filter @moonwitness/api test",
     "api:addon:check": "node scripts/ci/check-api-addon-boundary.mjs",
-    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
+    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun --filter @moonwitness/orm-base build && bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
     "test:postgres": "bunx --cwd apps/api vitest run tests/postgres.integration.test.ts",
     "test:workspace": "bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 apps/api/tests/workspace-status.runner.test.ts apps/api/tests/workspace-ui.routes.test.ts apps/api/tests/workspace.routes.test.ts",
     "ci:install": "bun install --frozen-lockfile",
