@@ -1,6 +1,6 @@
 [install]
 linker = "hoisted"
-registry = "http://127.0.0.1:4873"
+registry = "https://registry.npmjs.org"
 
 [trustedDependencies]
 better-sqlite3 = true

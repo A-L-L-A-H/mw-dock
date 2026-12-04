@@ -33,7 +33,7 @@ jobs:
       - name: Run commitlint
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git log -1 --pretty=%B | npx commitlint --extends @commitlint/config-conventional --verbose
+            git show -s --format=%B "${{ github.event.pull_request.head.sha }}" | npx commitlint --extends @commitlint/config-conventional --verbose
           elif git rev-parse --verify origin/main >/dev/null 2>&1; then
             ahead="$(git rev-list --count origin/main..HEAD)"
             if [ "$ahead" -gt 0 ]; then
@@ -66,7 +66,7 @@ jobs:
         run: bun run ci:boundary
 
       - name: Build workspace package dependencies
-        run: bun run test:api
+        run: bun run ci:build:deps
 
       - name: Workspace targeted tests
         run: bun run ci:test:workspace
@@ -102,17 +102,40 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Basic security
+      - name: Install pinned gitleaks CLI
         shell: bash
         run: |
           set -euo pipefail
-          if grep -r -i -E '(api[_-]?key|secret[_-]?key|password|token)[[:space:]]*[:=][[:space:]]*[^[:space:]]+' --exclude-dir=.git --exclude-dir=tests --exclude='*.yml' --exclude='*.yaml' --exclude='*.md' --exclude='*.test.ts' .; then
+          version='8.30.1'
+          archive="$RUNNER_TEMP/gitleaks_${version}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" \
+            --output "$archive"
+          expected='551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+          actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::gitleaks checksum mismatch: expected $expected, got $actual"
             exit 1
           fi
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          install -m 0755 "$RUNNER_TEMP/gitleaks" /usr/local/bin/gitleaks
+      - name: Scan full history for secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gitleaks git \
+            --config .gitleaks.toml \
+            --log-opts="--all" \
+            --redact \
+            --no-banner \
+            --exit-code 1
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
 
       - name: bun audit
+        env:
+          BUN_CONFIG_REGISTRY: https://registry.npmjs.org
+          npm_config_registry: https://registry.npmjs.org
         run: bun audit --audit-level high

@@ -27,8 +27,9 @@
     "test:postgres": "bunx --cwd apps/api vitest run tests/postgres.integration.test.ts",
     "test:workspace": "bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 apps/api/tests/workspace-status.runner.test.ts apps/api/tests/workspace-ui.routes.test.ts apps/api/tests/workspace.routes.test.ts",
     "ci:install": "bun install --frozen-lockfile",
+    "ci:build:deps": "bun run build",
     "ci:boundary": "bun run api:addon:check",
-    "ci:test:workspace": "bun run test:workspace",
+    "ci:test:workspace": "bun run ci:build:deps && bun run test:workspace",
     "api:build:diagnostic": "bun run api:build",
     "production:build": "docker build --pull --progress=plain --target production -t mw-dock:production .",
     "ci:gate": "bun run ci:boundary && bun run ci:test:workspace && bun run api:build:diagnostic && bun run production:build"
