@@ -1,6 +1,6 @@
 name: CI
 
-"on":
+on:
   push:
     branches: [dev, main]
   pull_request:
@@ -48,6 +48,7 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -59,31 +60,35 @@ jobs:
           bun-version: 1.4.5
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun run ci:install
 
-      - name: Typecheck
-        run: |
-          if grep -q '"typecheck"' package.json; then bun run typecheck; fi
+      - name: API addon boundary check
+        run: bun run ci:boundary
 
-      - name: Lint
-        run: |
-          if grep -q '"lint"' package.json; then bun run lint; fi
+      - name: Workspace targeted tests
+        run: bun run ci:test:workspace
 
-      - name: Format check
-        run: |
-          if grep -q '"format:check"' package.json; then bun run format:check; fi
+      - name: API production build diagnostics
+        run: bun run api:build:diagnostic
 
-      - name: Build
-        run: |
-          if grep -q '"build"' package.json; then bun run build; fi
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3
 
-      - name: Test
-        run: |
-          if grep -q '"test"' package.json; then bun run test; else bun test; fi
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Observability endpoints
-        run: |
-          grep -R --include='*.ts' -E '/health|/metrics' . || echo "No /health or /metrics endpoint found"
+      - name: Real production container build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: production
+          platforms: linux/amd64,linux/arm64
+          push: false
+          load: false
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   security:
     name: security

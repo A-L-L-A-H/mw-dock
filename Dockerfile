@@ -42,13 +42,13 @@ COPY packages/orm-workflow/ packages/orm-workflow/
 COPY packages/research/ packages/research/
 
 # Install with npm registry override + capped concurrency (local verdaccio registry in bunfig unreachable in-container)
-RUN BUN_CONFIG_MAX_HTTP_REQUESTS=8 bun install --registry https://registry.npmjs.org
+RUN BUN_CONFIG_MAX_HTTP_REQUESTS=8 bun install --frozen-lockfile --registry https://registry.npmjs.org
 
 # Copy source
 COPY . .
 
 # Build API
-RUN bun --cwd apps/api run build
+RUN cd apps/api && bun run build
 
 # Production stage
 FROM oven/bun:1.4.5-slim AS production
@@ -62,6 +62,7 @@ COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/bunfig.toml ./
 COPY --from=builder /app/research ./research
+COPY corpus ./corpus
 
 # Create non-root user
 RUN chown -R bun:bun /app
