@@ -2,7 +2,7 @@ import { isRecord } from '@moonwitness/types';
 import { sha256Hex } from '@moonwitness/types/node';
 import { createJsonSchemaValidator, type KnowledgeValidationResult } from '@moonwitness/knowledge';
 import type { Knex } from 'knex';
-import storyVersionSchema from '../../../ontology/domains/story-version.schema.json' with { type: 'json' };
+import storyVersionSchema from '@moonwitness/knowledge/ontology/domains/story-version.schema.json' with { type: 'json' };
 import { canonicalResearchJson } from './research-release.js';
 
 const storyIdPattern = /^mw:story:[a-z0-9][a-z0-9._-]{0,179}$/u;

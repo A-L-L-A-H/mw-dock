@@ -6,7 +6,6 @@ import cors from '@fastify/cors';
 import sensible from '@fastify/sensible';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import rateLimit from '@fastify/rate-limit';
 import type { Knex } from 'knex';
 import {
   LocalFileAttachmentStorage,
@@ -21,9 +20,8 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@moonwitness/orm';
 import ormPlugin from './plugins/orm.plugin.js';
 import authPlugin, { validateJwtSecret } from './plugins/auth.plugin.js';
 import observabilityPlugin from './plugins/observability.plugin.js';
-import { createPostgresRateLimitStoreCtor } from './plugins/rate-limit-store.js';
-import { config, localAiConfig, observabilityConfig } from './config/env.js';
-import { resolveRateLimitStore, resolveTrustProxy } from './config/runtime-security.js';
+import { config, localAiConfig, observabilityConfig, workspaceConfig } from './config/env.js';
+import { resolveTrustProxy } from './config/runtime-security.js';
 import { createDatabase } from './database/knex.js';
 import { databaseErrorCode, databaseErrorContext } from './database/errors.js';
 import { installPrivacySafeNotFoundHandler } from './not-found.js';
@@ -35,7 +33,10 @@ import { installApiAddons, registerApiAddons, registerApiAddonRoutes } from './a
 import { dockRealtimeRoutes } from './dock-realtime.js';
 import { dockRidAuthRoutes, verifyRidBearer, type RidAuthConfig } from './rid-auth.js';
 import tenantQuotaPlugin, { type TenantQuotaOptions } from './middleware/tenant-quota.js';
+import securityHeadersPlugin from './middleware/security-headers.js';
+import globalRateLimitPlugin from './middleware/rate-limit.js';
 import type { SchemaReadinessState } from './database/schema-state.js';
+import { createWorkspaceStatusRunner, type WorkspaceStatusRunner } from './services/workspace-status.js';
 
 export { verifyRidBearer };
 
@@ -82,6 +83,8 @@ export interface BuildAppOptions {
   ridAuth?: RidAuthConfig;
   /** Optional tenant quota enforcement configuration; pass `false` to explicitly disable. */
   tenantQuota?: TenantQuotaOptions | false;
+  /** Optional workspace status runner for testing or custom implementations. */
+  workspaceStatus?: WorkspaceStatusRunner;
 }
 
 function requestIdFromHeader(value: string | string[] | undefined): string | null {
@@ -186,6 +189,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     '/health',
     '/metrics',
     '/whatsapp/readyz',
+    '/.well-known/mw-capabilities',
+    '/workspace',
+    '/workspace/assets/workspace.css',
+    '/workspace/assets/workspace.js',
   ]);
   app.addHook('onRequest', async (request, reply) => {
     if (schemaReadiness.ready) return;
@@ -205,27 +212,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   app.addHook('onSend', async (request, reply, payload) => {
     reply.header('x-request-id', request.id);
-    reply.header('x-content-type-options', 'nosniff');
     if (request.routeOptions.url?.startsWith('/api/observability/')) {
       reply.header('Cache-Control', 'private, no-store');
-    }
-    reply.header('x-frame-options', 'DENY');
-    reply.header('referrer-policy', 'no-referrer');
-    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
-    if (
-      config.env === 'production' &&
-      (request.protocol === 'https' ||
-        (() => {
-          const proto = request.headers['x-forwarded-proto'];
-          const first = Array.isArray(proto) ? proto[0] : proto;
-          return first?.split(',')[0]?.trim().toLowerCase() === 'https';
-        })())
-    ) {
-      reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
     }
     return payload;
   });
 
+  await app.register(securityHeadersPlugin);
   await app.register(observabilityPlugin);
 
   const routes: { method: string; url: string }[] = [];
@@ -277,12 +270,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(ormPlugin, { db });
   app.addHook('onClose', async () => db.destroy());
 
-  await app.register(rateLimit, {
-    global: false,
-    ...(resolveRateLimitStore() === 'postgres'
-      ? { store: createPostgresRateLimitStoreCtor(db) as never }
-      : {}),
-  });
+  await app.register(globalRateLimitPlugin);
   await app.register(authPlugin, {
     jwtSecret,
     accessTtlSeconds: authConfig.accessTtlSeconds,
@@ -388,6 +376,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     app.addHook('onClose', async () => closeS3AttachmentStorage(attachmentStorage));
   }
 
+  const workspaceRunner =
+    options.workspaceStatus ??
+    (workspaceConfig.manifest && workspaceConfig.root && workspaceConfig.statusBin
+      ? createWorkspaceStatusRunner({
+          manifest: workspaceConfig.manifest,
+          workspaceRoot: workspaceConfig.root,
+          bin: workspaceConfig.statusBin,
+        })
+      : {
+          async run(): Promise<never> {
+            const { WorkspaceStatusUnavailableError } = await import('./services/workspace-status.js');
+            throw new WorkspaceStatusUnavailableError();
+          },
+        });
+
   await registerApiAddonRoutes(app, {
     db,
     observabilityIngestToken: options.observabilityIngestToken ?? config.observabilityIngestToken,
@@ -402,6 +405,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     checkWhatsAppGateway: options.checkWhatsAppGateway,
     createVideoPoster: options.createVideoPoster,
     fetchContactAvatar: options.fetchContactAvatar,
+    workspaceStatus: workspaceRunner,
   });
 
   await app.register(dockRealtimeRoutes);

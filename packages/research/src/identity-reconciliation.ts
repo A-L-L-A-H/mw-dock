@@ -1,5 +1,5 @@
 import { createJsonSchemaValidator, type JsonSchemaContract } from '@moonwitness/knowledge';
-import identityDecisionSchema from '../../../ontology/mappings/identity-decision.schema.json' with { type: 'json' };
+import identityDecisionSchema from '@moonwitness/knowledge/ontology/mappings/identity-decision.schema.json' with { type: 'json' };
 
 export type IdentityOutcome = 'accepted' | 'rejected';
 export type IdentityConflictKind =

@@ -198,11 +198,47 @@ const databaseRuntime = readDatabaseRuntimeLimits(process.env);
 
 export const observabilityConfig = readObservabilityConfig();
 
-export const config: EnvConfig & { observabilityIngestToken?: string; observability: typeof observabilityConfig } = {
+function readWorkspaceConfig() {
+  const manifest = (process.env.MW_WORKSPACE_MANIFEST ?? '').trim();
+  const root = (process.env.MW_WORKSPACE_ROOT ?? '').trim();
+  const statusBin = (process.env.MW_WS_STATUS_BIN ?? 'mw-ws-status').trim() || 'mw-ws-status';
+
+  const isProduction = nodeEnvironment === 'production';
+
+  if (isProduction) {
+    if (manifest && !path.isAbsolute(manifest)) {
+      throw new Error('MW_WORKSPACE_MANIFEST must be an absolute path in production');
+    }
+    if (root && !path.isAbsolute(root)) {
+      throw new Error('MW_WORKSPACE_ROOT must be an absolute path in production');
+    }
+    const shellMetachars = /[;&|<>$`'"\n\r\0]/;
+    if (statusBin && shellMetachars.test(statusBin)) {
+      throw new Error('MW_WS_STATUS_BIN contains shell metacharacters');
+    }
+    if (manifest && shellMetachars.test(manifest)) {
+      throw new Error('MW_WORKSPACE_MANIFEST contains shell metacharacters');
+    }
+    if (root && shellMetachars.test(root)) {
+      throw new Error('MW_WORKSPACE_ROOT contains shell metacharacters');
+    }
+  }
+
+  return Object.freeze({
+    manifest,
+    root,
+    statusBin,
+  });
+}
+
+export const workspaceConfig = readWorkspaceConfig();
+
+export const config: EnvConfig & { observabilityIngestToken?: string; observability: typeof observabilityConfig; workspace: typeof workspaceConfig } = {
   superadminPassword: process.env.SUPERADMIN_PASSWORD || undefined,
   metricsToken,
   observabilityIngestToken,
   observability: observabilityConfig,
+  workspace: workspaceConfig,
   attachmentStorageDirectory: path.resolve(
     repositoryRoot,
     process.env.ATTACHMENT_STORAGE_DIR || 'storage/attachments'

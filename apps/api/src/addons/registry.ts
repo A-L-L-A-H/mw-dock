@@ -4,8 +4,7 @@ import { installAddons, registerAddons, type Addon } from '@moonwitness/orm';
 import { computeDesiredSchemaState } from '@moonwitness/orm';
 import { manifest as baseAddon, initializeSuperadminPassword } from '@moonwitness/orm-base';
 import { manifest as authAddon, createAuthService } from '@moonwitness/auth';
-import { jobsManifest, registerJobHandler } from '@moonwitness/jobs';
-import { CronExpressionParser } from 'cron-parser';
+import { jobsManifest } from '@moonwitness/jobs';
 import { SqlTelemetryStore } from '@moonwitness/orm-observability';
 import { manifest as notificationAddon } from '@moonwitness/orm-notification';
 import { manifest as workflowAddon } from '@moonwitness/orm-workflow';
@@ -41,32 +40,12 @@ import { genericRoutes } from '../routes/generic.routes.js';
 import { bootstrapRoutes } from '../routes/bootstrap.routes.js';
 import { menuRegistry } from './action-menu-registry.js';
 import { jobsRoutes } from '../routes/jobs.routes.js';
-import { canAccess, registerModelAccessPolicy } from '../auth/policy.js';
-import { config } from '../config/env.js';
+import { canAccess } from '../auth/policy.js';
 import { getRecordRuleDomain } from '../auth/rules.js';
 import { installCloudAgentEffect } from '../ai-corporation/cloud-agent-effect-setup.js';
-
-const OBSERVABILITY_MODELS = ['observability.telemetry_span', 'observability.telemetry_trace', 'observability.telemetry_log', 'observability.telemetry_metric_series', 'observability.telemetry_metric_point', 'observability.telemetry_state', 'observability.qoder_correlation', 'observability.ingest_credential'];
-for (const model of OBSERVABILITY_MODELS) registerModelAccessPolicy(model, 'internal');
-let observabilityPruneDb: Knex | undefined;
-let lastObservabilityPrune = 0;
-function ensureObservabilityPruneJob(db: Knex): void {
-  if (observabilityPruneDb) return;
-  observabilityPruneDb = db;
-  registerJobHandler<Record<string, never>>({
-    name: 'observability.retention.prune', version: 1,
-    parse: (payload) => { if (typeof payload !== 'object' || payload === null || Object.keys(payload).length !== 0) throw new Error('Invalid observability prune payload'); return {} },
-    run: async () => {
-      if (Date.now() - lastObservabilityPrune < config.observability.pruneIntervalMs) return { skipped: true };
-      const store = new SqlTelemetryStore(db, { closeDb: false, ...config.observability });
-      const removed = await store.pruneExpired(); lastObservabilityPrune = Date.now(); return { removed };
-    },
-  });
-}
-async function ensureObservabilityCron(db: Knex): Promise<void> {
-  const nextRunAt = CronExpressionParser.parse('* * * * *', { currentDate: new Date(), tz: 'UTC' }).next().toDate();
-  await db('crons').insert({ code: 'observability.retention.prune', name: 'Prune expired observability telemetry', handler: 'observability.retention.prune', handler_version: 1, payload: '{}', cron_expression: '* * * * *', timezone: 'UTC', enabled: true, next_run_at: nextRunAt.toISOString(), misfire_policy: 'coalesce', concurrency_policy: 'forbid', max_catch_up: 1 }).onConflict('code').merge(['name', 'handler', 'handler_version', 'cron_expression', 'next_run_at']);
-}
+import { ensureObservabilityCron, ensureObservabilityPruneJob } from './observability-setup.js';
+import { workspaceRoutes } from '../routes/workspace.routes.js';
+import { workspaceUiRoutes } from '../routes/workspace-ui.routes.js';
 
 export interface ApiAddonRuntimeContext {
   db: Knex;
@@ -82,6 +61,7 @@ export interface ApiAddonRuntimeContext {
   checkWhatsAppGateway?: () => Promise<boolean>;
   createVideoPoster?: typeof createVideoPoster;
   fetchContactAvatar?: typeof fetch;
+  workspaceStatus?: import('../services/workspace-status.js').WorkspaceStatusRunner;
 }
 
 export interface ApiAddonExperimentMetadata {
@@ -98,19 +78,91 @@ export interface ApiAddonModule {
   readonly registerRoutes?: (app: FastifyInstance, ctx: ApiAddonRuntimeContext) => Promise<void>;
 }
 
-/**
- * Single declarative assembly registry for MoonWitness API addons.
- * All domain models and addon manifests live in workspace packages (`packages/*`);
- * `apps/api` remains a thin HTTP/lifecycle adapter over these registered addons.
- */
-export const API_ADDONS: readonly ApiAddonModule[] = [
+/** Profile names and their associated addon names. */
+export type AddonProfile = 'core' | 'commerce' | 'growth' | 'science' | 'sharia' | 'all';
+
+const PROFILE_ADDONS: Record<AddonProfile, readonly string[]> = {
+  core: [
+    'workspace-status',
+    'system-health',
+    'base',
+    'auth',
+    'jobs',
+    'integration',
+    'whatsapp',
+    'request',
+    'notification',
+    'organization',
+    'project',
+    'crm',
+    'sales',
+    'subscription',
+    'workflow',
+    'orm-storage',
+  ],
+  commerce: [
+    'crm', 'sales', 'subscription', 'request', 'notification', 'workflow', 'isp',
+  ],
+  growth: [
+    'ai', 'a2a', 'observability',
+  ],
+  science: [
+    'knowledge', 'integration', 'cloud', 'a2a', 'ai',
+  ],
+  sharia: [
+    'isp', 'cloud', 'integration', 'workflow',
+  ],
+  all: [
+    'workspace-status',
+    'system-health',
+    'base',
+    'auth',
+    'jobs',
+    'integration',
+    'whatsapp',
+    'request',
+    'notification',
+    'organization',
+    'project',
+    'crm',
+    'sales',
+    'subscription',
+    'workflow',
+    'knowledge',
+    'orm-storage',
+    'isp',
+    'cloud',
+    'ai',
+    'a2a',
+    'observability',
+  ],
+};
+
+function resolveProfileAddons(profile: AddonProfile): readonly string[] {
+  const normalized = profile.toLowerCase() as AddonProfile;
+  if (!(normalized in PROFILE_ADDONS)) {
+    throw new Error(`Unknown addon profile: ${profile}. Valid: core|commerce|growth|science|sharia|all`);
+  }
+  return PROFILE_ADDONS[normalized];
+}
+
+function filterAddonsByProfile(addons: readonly ApiAddonModule[], profile: AddonProfile): ApiAddonModule[] {
+  const enabledNames = new Set(resolveProfileAddons(profile));
+  return addons.filter((a) => enabledNames.has(a.name));
+}
+
+const API_ADDONS: readonly ApiAddonModule[] = [
   {
     name: 'system-health',
     async registerRoutes(app, ctx) {
       await app.register(healthRoutes, {
         metricsToken: ctx.metricsToken,
         checkWhatsAppGateway: ctx.checkWhatsAppGateway ?? (() => checkWhatsAppGatewayVersion()),
-        checkObservability: async () => new SqlTelemetryStore(ctx.db, { closeDb: false, ...ctx.observabilityStoreOptions }).status(),
+        checkObservability: async () =>
+          new SqlTelemetryStore(ctx.db, {
+            closeDb: false,
+            ...ctx.observabilityStoreOptions,
+          }).status(),
         checkAttachmentStorage: async () => {
           await ctx.attachmentStorage.checkReady?.();
           return true;
@@ -222,6 +274,14 @@ export const API_ADDONS: readonly ApiAddonModule[] = [
     manifest: a2aAddon,
   },
   {
+    name: 'workspace-status',
+    async registerRoutes(app, ctx) {
+      if (!ctx.workspaceStatus) return;
+      await app.register(workspaceRoutes, { runner: ctx.workspaceStatus });
+      await app.register(workspaceUiRoutes);
+    },
+  },
+  {
     name: 'observability',
     manifest: observabilityAddon,
     async postInstall(db) {
@@ -236,43 +296,67 @@ export interface InstallApiAddonsOptions {
   readonly skipBootMigrations?: boolean;
 }
 
+interface RawMenuDescriptor {
+  id?: string;
+  parentId?: string;
+  label?: string;
+  name?: string;
+  icon?: string;
+  sequence?: number;
+  actionId?: string;
+  model?: string;
+  groups?: readonly string[];
+  developmentOnly?: boolean;
+}
+
+function registerManifestMenu(addonName: string, menu: unknown, index: number): void {
+  const descriptor = menu as RawMenuDescriptor;
+  const id = descriptor.id ?? `${addonName}.${descriptor.model ?? index}`;
+  menuRegistry.register({
+    id,
+    parentId: descriptor.parentId,
+    label: descriptor.label ?? descriptor.name ?? id,
+    icon: descriptor.icon,
+    sequence: descriptor.sequence ?? (index + 1) * 10,
+    actionId: descriptor.actionId,
+    model: descriptor.model,
+    groups: descriptor.groups,
+    developmentOnly: descriptor.developmentOnly,
+    addon: addonName,
+  });
+}
+
 function syncAddonMenusToRegistry(manifests: readonly Addon[]): void {
   for (const manifest of manifests) {
     if (!manifest.menus) continue;
     for (const [index, menu] of manifest.menus.entries()) {
-      const menuObj = menu as {
-        id?: string;
-        parentId?: string;
-        label?: string;
-        name?: string;
-        icon?: string;
-        sequence?: number;
-        actionId?: string;
-        model?: string;
-        groups?: readonly string[];
-        developmentOnly?: boolean;
-      };
-      const id = menuObj.id ?? `${manifest.name}.${menuObj.model ?? index}`;
-      menuRegistry.register({
-        id,
-        parentId: menuObj.parentId,
-        label: menuObj.label ?? menuObj.name ?? id,
-        icon: menuObj.icon,
-        sequence: menuObj.sequence ?? (index + 1) * 10,
-        actionId: menuObj.actionId,
-        model: menuObj.model,
-        groups: menuObj.groups,
-        developmentOnly: menuObj.developmentOnly,
-        addon: manifest.name,
-      });
+      registerManifestMenu(manifest.name, menu, index);
     }
   }
+}
+
+/** Resolve addons from MW_ENABLED_ADDONS env or default to 'core'. */
+export function resolveEnabledAddons(): ApiAddonModule[] {
+  const raw = (process.env.MW_ENABLED_ADDONS ?? 'core').trim().toLowerCase();
+  const profiles = raw.split(',').map((p) => p.trim()) as AddonProfile[];
+  const seen = new Set<string>();
+  const combined: ApiAddonModule[] = [];
+  for (const profile of profiles) {
+    const profileAddons = filterAddonsByProfile(API_ADDONS, profile);
+    for (const addon of profileAddons) {
+      if (!seen.has(addon.name)) {
+        seen.add(addon.name);
+        combined.push(addon);
+      }
+    }
+  }
+  return combined;
 }
 
 export async function installApiAddons(
   db: Knex,
   superadminPassword: string | undefined,
-  addons: readonly ApiAddonModule[] = API_ADDONS,
+  addons: readonly ApiAddonModule[] = resolveEnabledAddons(),
   installOptions: InstallApiAddonsOptions = {}
 ): Promise<void> {
   const manifests = addons
@@ -284,7 +368,6 @@ export async function installApiAddons(
     installOptions.skipBootMigrations ?? process.env.SKIP_BOOT_MIGRATIONS === 'true';
 
   if (skipBootMigrations) {
-    // In-memory registration only: models, views, menus, security (no DDL/seed)
     await registerAddons(db, manifests);
     return;
   }
@@ -296,9 +379,9 @@ export async function installApiAddons(
   await initializeSuperadminPassword(superadminPassword);
 }
 
-/** Extract canonical addon manifests from API_ADDONS for use in workers. */
+/** Extract canonical addon manifests from resolved addons for use in workers. */
 export function getApiAddonManifests(
-  addons: readonly ApiAddonModule[] = API_ADDONS
+  addons: readonly ApiAddonModule[] = resolveEnabledAddons()
 ): readonly Addon[] {
   return addons
     .map((addon) => addon.manifest)
@@ -307,7 +390,7 @@ export function getApiAddonManifests(
 
 export async function registerApiAddons(
   db: Knex,
-  addons: readonly ApiAddonModule[] = API_ADDONS
+  addons: readonly ApiAddonModule[] = resolveEnabledAddons()
 ): Promise<void> {
   const manifests = getApiAddonManifests(addons);
   syncAddonMenusToRegistry(manifests);
@@ -321,7 +404,7 @@ export async function bootstrapApiWorker(
     waitForSchema?: (desired: ReturnType<typeof computeDesiredSchemaState>) => Promise<void>;
   } = {}
 ): Promise<void> {
-  const addons = options.addons ?? API_ADDONS;
+  const addons = options.addons ?? resolveEnabledAddons();
   const manifests = getApiAddonManifests(addons);
   const desired = computeDesiredSchemaState(manifests, API_SCHEMA_VERSION);
   if (options.waitForSchema) {
@@ -330,9 +413,6 @@ export async function bootstrapApiWorker(
     await waitForSchemaReady(db, { desired });
   }
   await registerApiAddons(db, addons);
-  // Job handlers are registered in-process. installApiAddons' postInstall only runs
-  // in the API process, so the worker must register the AI handlers itself or an
-  // enqueued ai.agent_run.* job would have no handler here.
   if (addons.some((addon) => addon.name === 'ai')) {
     installCloudAgentEffect();
     ensureAiJobHandlersRegistered();
@@ -343,7 +423,7 @@ export async function bootstrapApiWorker(
 export async function registerApiAddonRoutes(
   app: FastifyInstance,
   ctx: ApiAddonRuntimeContext,
-  addons: readonly ApiAddonModule[] = API_ADDONS
+  addons: readonly ApiAddonModule[] = resolveEnabledAddons()
 ): Promise<void> {
   const hostContext = {
     ...ctx,
@@ -365,3 +445,30 @@ export async function registerApiAddonRoutes(
     await addon.registerRoutes?.(app, ctx);
   }
 }
+
+/** Capabilities manifest for /.well-known/mw-capabilities */
+export interface CapabilitiesManifest {
+  readonly schemaVersion: '1.0.0';
+  readonly service: 'mw-dock';
+  readonly version: string;
+  readonly profile: string;
+  readonly enabledAddons: readonly string[];
+  readonly availableAddons: readonly string[];
+  readonly generatedAt: string;
+}
+
+export function generateCapabilitiesManifest(addons: readonly ApiAddonModule[] = resolveEnabledAddons()): CapabilitiesManifest {
+  const enabledNames = addons.map((a) => a.name).sort();
+  const availableNames = API_ADDONS.map((a) => a.name).sort();
+  return {
+    schemaVersion: '1.0.0',
+    service: 'mw-dock',
+    version: '1.0.0-rc.1',
+    profile: (process.env.MW_ENABLED_ADDONS ?? 'core').trim(),
+    enabledAddons: enabledNames,
+    availableAddons: availableNames,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+export { API_ADDONS };

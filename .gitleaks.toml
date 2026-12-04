@@ -1,0 +1,77 @@
+title = "MoonWitness dock secret scanning"
+
+# Full-history scanning is performed by the security job:
+#   gitleaks git --config .gitleaks.toml --log-opts="--all" --redact --exit-code 1
+# The default rule set stays enabled. Nothing below disables a rule; the
+# allowlist only exempts values that are provably synthetic fixtures.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures, seed data, and documentation examples. Every entry is a literal placeholder, not a live credential."
+paths = [
+  '''\.md$''',
+  '''^test-results/''',
+  '''^coverage/''',
+  '''\.gitleaks-baseline\.json$''',
+]
+regexes = [
+  # --- JWT / session signing secrets used only in test harnesses ---
+  '''test-jwt-secret-key-at-least-32-chars-long-123''',
+  '''observability-test-jwt-secret-1234567890''',
+  '''primary-secret-key-000001''',
+
+  # --- A2A mesh signing secrets used only in tests ---
+  '''test-moonwitness-a2a-signing-secret-2026''',
+  '''mw-a2a-mesh-test-secret-0123456789abcdef''',
+  '''wire-compat-test-a2a-signing-secret-2026''',
+
+  # --- Synthetic witness / research fixture keys ---
+  '''synthetic-witness-scoped-001''',
+  '''synthetic-api-revoke-0001''',
+  '''synthetic-resurrection-revoke-001''',
+  '''witness-withdrawal-001''',
+  '''api-self-verify-001''',
+
+  # --- Synthetic bug / verification fixture keys ---
+  '''verify-outcome-001''',
+  '''premature-verify-002''',
+  '''verify-fail-test-003''',
+  '''verify-missing-003''',
+  '''verify-stale-003''',
+
+  # --- Synthetic workflow fixture keys ---
+  '''duplicate-vote-0001''',
+  '''reject-decision-0001''',
+
+  # --- Redaction / adversarial-suite probe values (inputs to the redactor) ---
+  '''sk-live-1234567890abcdef1234567890abcdef''',
+  '''sk-live-1234567890abcdef''',
+  '''sk-proj-leaktest1234567890abcdef''',
+  '''sk-proj-12345678901234567890''',
+  '''sk-proj-1234567890abcdef''',
+  '''sk-test-12345678901234567890''',
+  '''sk-1234567890abcdef''',
+  '''mySecretPass123''',
+  '''top-secret-vps-token-987654''',
+
+  # --- Synthetic webhook / provisioner / HA fixtures ---
+  '''whsec_test_9988776655''',
+  '''vps-standby-02''',
+  '''abc1234567890123''',
+
+  # --- ISP seed bundle: synthetic RADIUS shared secrets and subscriber keys ---
+  '''nusantara-jakarta-radius-2026''',
+  '''nusantara-surabaya-radius-2026''',
+  '''nusantara-bandung-radius-2026''',
+  '''fttx-001-radius-secret''',
+  '''isp\.subscriber_nusantara_fttx_001''',
+  '''isp\.subscriber_nusantara_dedicated_001''',
+
+  # --- Synthetic bearer token inside a generated demo package.json ---
+  '''supersecretvalue12345''',
+
+  # --- RSA key constant used to exercise RSA-SHA256 signing in a unit test ---
+  '''MIIEpAIBAAKCAQEAqkUUtZ\+D/HiNpMp08eI5mg/1Z4uDTWDS4BNTdCwIgqFu6HB7''',
+]

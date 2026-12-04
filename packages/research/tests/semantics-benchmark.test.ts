@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import canonicalFixtures from '../../../docs/knowledge/semantics-benchmark-fixtures.json' with { type: 'json' };
+import canonicalFixtures from '@moonwitness/knowledge/profiles/semantics-benchmark-fixtures.json' with { type: 'json' };
 import {
   compareSemanticsBenchmarkReports,
   runSemanticsBenchmarkSuite,

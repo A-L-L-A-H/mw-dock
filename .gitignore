@@ -14,3 +14,7 @@ coverage/
 *.db
 .DS_Store
 Thumbs.db
+
+storage/
+// test
+.plan/

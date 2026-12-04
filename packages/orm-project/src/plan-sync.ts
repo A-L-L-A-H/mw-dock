@@ -9,7 +9,6 @@
  * Split-Authority is preserved.
  */
 
-import { normalizeOrmTaskCode } from '@moonwitness/plan-taskos';
 import type {
   MilestoneStatus,
   TaskPriority,
@@ -124,9 +123,18 @@ const MILESTONE_STATUS_MAP: Readonly<Record<string, MilestoneStatus>> = {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
+function normalizeTaskCode(rawCode: string): string {
+  if (!rawCode) throw new Error('Task code cannot be empty');
+  const normalized = rawCode.replace(/[^A-Za-z0-9_-]/g, '_');
+  if (!/^[A-Za-z][A-Za-z0-9_-]{1,63}$/u.test(normalized)) {
+    throw new Error(`Cannot normalize task code: ${JSON.stringify(rawCode)}`);
+  }
+  return normalized;
+}
+
 /** Canonical ORM code; dotted codes from the SDK become underscores. */
 export function toOrmTaskCode(raw: string): string {
-  return normalizeOrmTaskCode(raw);
+  return normalizeTaskCode(raw);
 }
 
 /** Wave/milestone codes use the ORM slug pattern: lowercase, dots/colon collapsed. */

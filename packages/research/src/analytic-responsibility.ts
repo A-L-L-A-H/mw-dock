@@ -6,7 +6,7 @@ import {
   type KnowledgeValidationIssue,
   type KnowledgeValidationResult,
 } from '@moonwitness/knowledge';
-import analyticSchema from '../../../ontology/domains/analytic-responsibility.schema.json' with { type: 'json' };
+import analyticSchema from '@moonwitness/knowledge/ontology/domains/analytic-responsibility.schema.json' with { type: 'json' };
 import { validateResearchEvidenceReference, type ResearchEvidenceReference } from './evidence.js';
 
 export type AnalyticFactorInputState = 'measured' | 'missing' | 'conflicting' | 'unknown';

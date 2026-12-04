@@ -4,7 +4,7 @@ import {
   type KnowledgeValidationIssue,
   type KnowledgeValidationResult,
 } from '@moonwitness/knowledge';
-import relationSchema from '../../../ontology/core/research-relation.schema.json' with { type: 'json' };
+import relationSchema from '@moonwitness/knowledge/ontology/core/research-relation.schema.json' with { type: 'json' };
 import {
   summarizeIdentityDecisions,
   validateIdentityCandidate,

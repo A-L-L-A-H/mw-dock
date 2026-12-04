@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "bun --filter '*' build",
-    "api:build": "bun --filter @moonwitness/api build",
+    "api:build": "bun build --target=bun --packages external --outfile=apps/api/dist/server.js apps/api/src/server.ts",
     "dev": "bun --filter @moonwitness/api dev",
     "start": "bun --filter @moonwitness/api start",
     "db:migrate": "bun --filter @moonwitness/api db:migrate",
@@ -21,11 +21,23 @@
     "reset:superadmin-password": "bun --filter @moonwitness/api reset:superadmin-password",
     "revoke:auth-sessions": "bun --filter @moonwitness/api revoke:auth-sessions",
     "attachments:reconcile": "bun --filter @moonwitness/api attachments:reconcile",
-    "test": "bun --filter @moonwitness/api test"
+    "test": "bun --filter @moonwitness/api test",
+    "api:addon:check": "node scripts/ci/check-api-addon-boundary.mjs",
+    "test:api": "bun --filter @moonwitness/types build && bun --filter @moonwitness/local-ai build && bun --filter @moonwitness/orm-base build && bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 --exclude tests/postgres.integration.test.ts --exclude tests/postgres.performance.integration.test.ts",
+    "test:postgres": "bunx --cwd apps/api vitest run tests/postgres.integration.test.ts",
+    "test:workspace": "bun ./node_modules/vitest/vitest.mjs run --config ./apps/api/vitest.config.ts --maxWorkers=2 apps/api/tests/workspace-status.runner.test.ts apps/api/tests/workspace-ui.routes.test.ts apps/api/tests/workspace.routes.test.ts",
+    "ci:install": "bun install --frozen-lockfile",
+    "ci:build:deps": "bun run build",
+    "ci:boundary": "bun run api:addon:check",
+    "ci:test:workspace": "bun run ci:build:deps && bun run test:workspace",
+    "api:build:diagnostic": "bun run api:build",
+    "production:build": "docker build --pull --progress=plain --target production -t mw-dock:production .",
+    "ci:gate": "bun run ci:boundary && bun run ci:test:workspace && bun run api:build:diagnostic && bun run production:build"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
-    "typescript": "~5.7.3"
+    "typescript": "~5.7.3",
+    "@moonwitness/knowledge": "^1.0.0-rc.1"
   },
   "overrides": {
     "fast-jwt": "6.3.4",
@@ -40,6 +52,6 @@
   ],
   "packageManager": "bun@1.4.5",
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   }
 }

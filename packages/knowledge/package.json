@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "@moonwitness/knowledge",
   "version": "1.0.0-rc.1",
   "description": "Offline typed core knowledge record contracts and validation",
@@ -15,10 +15,13 @@
     },
     "./schema": "./dist/schemas/knowledge-record.schema.json",
     "./provenance-schema": "./dist/schemas/provenance-graph.schema.json",
-    "./source-artifact-schema": "./dist/schemas/source-artifact-manifest.schema.json"
+    "./source-artifact-schema": "./dist/schemas/source-artifact-manifest.schema.json",
+    "./ontology/domains/story-version.schema.json": "./ontology/domains/story-version.schema.json",
+    "./ontology/*": "./ontology/*"
   },
   "files": [
-    "dist"
+    "dist",
+    "ontology"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
