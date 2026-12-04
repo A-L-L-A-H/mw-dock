@@ -32,7 +32,7 @@
   "author": "",
   "license": "ISC",
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "dependencies": {
     "@fastify/cors": "11.3.1",
