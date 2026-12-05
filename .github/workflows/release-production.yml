@@ -1,6 +1,6 @@
 name: Release (Bun / Container)
 
-on:
+"on":
   push:
     branches: [main]
   workflow_dispatch:
