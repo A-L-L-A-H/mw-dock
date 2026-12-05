@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/A-L-L-A-H/mw-dock/compare/v1.0.0...v1.0.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** lowercase GHCR image name ([#22](https://github.com/A-L-L-A-H/mw-dock/issues/22)) ([b74055a](https://github.com/A-L-L-A-H/mw-dock/commit/b74055aa40c57de6d0e5d2d3bacc3d3bf45d6366))
+
 ## 1.0.0 (2026-12-05)
 
 
