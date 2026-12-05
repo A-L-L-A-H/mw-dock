@@ -84,7 +84,7 @@ jobs:
           output-file: sbom.spdx.json
 
       - name: Attach SPDX SBOM to GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          tag_name: ${{ needs.release-please.outputs.tag_name }}
-          files: sbom.spdx.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release upload "$TAG" sbom.spdx.json --clobber
