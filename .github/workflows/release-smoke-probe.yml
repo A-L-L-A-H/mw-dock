@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, default]
     steps:
       - name: Echo
         run: echo release-smoke-ok
